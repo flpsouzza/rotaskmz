@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Rotas &amp; Interdições — Centro de Operações e Resiliência do Rio</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<!-- Leaflet.draw (desenhar/editar pontos, rotas e áreas) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+
+<link rel="stylesheet" href="css/styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🗺️</text></svg>">
+</head>
+<body>
+
+<header class="app-header">
+  <div class="brand">
+    <img src="assets/logo-horizontal.png" alt="Prefeitura do Rio - Centro de Operações e Resiliência" />
+    <div class="divider"></div>
+    <div class="titulo-ferramenta">
+      <strong>Rotas &amp; Interdições</strong>
+      <span>Geração de KMZ/KML para Google Earth e My Maps</span>
+    </div>
+  </div>
+  <div class="acoes-topo">
+    <button class="btn btn-secundario btn-sm" id="btn-salvar-projeto" title="Salvar o projeto atual em um arquivo .json no seu computador">💾 Salvar projeto</button>
+    <button class="btn btn-secundario btn-sm" id="btn-carregar-projeto" title="Carregar um projeto salvo anteriormente (.json)">📂 Abrir projeto</button>
+    <button class="btn btn-perigo btn-sm" id="btn-limpar-tudo" title="Remove todos os elementos do mapa">🗑️ Limpar tudo</button>
+  </div>
+</header>
+
+<div class="app-body">
+
+  <aside class="sidebar">
+
+    <!-- 1. Buscar local -->
+    <details class="painel" open>
+      <summary>📍 Buscar local (CEP / endereço)</summary>
+      <div class="painel-corpo">
+        <div class="campo">
+          <label for="input-busca">CEP ou endereço / ponto de referência</label>
+          <input type="text" id="input-busca" placeholder="Ex: 20040-020 ou Av. Brasil, Rio de Janeiro" />
+        </div>
+        <div class="grupo-botoes">
+          <button class="btn btn-primary btn-sm" id="btn-buscar-local">Buscar</button>
+          <button class="btn btn-secundario btn-sm" id="btn-usar-clique-mapa">Selecionar no mapa</button>
+        </div>
+        <div class="resultado-busca" id="resultado-busca"></div>
+        <p class="texto-ajuda">Depois de encontrar o local, arraste o pino no mapa para ajustar a posição exata antes de confirmar.</p>
+      </div>
+    </details>
+
+    <!-- 2. Adicionar elemento -->
+    <details class="painel" open>
+      <summary>➕ Adicionar elemento</summary>
+      <div class="painel-corpo">
+        <div class="campo">
+          <label for="select-tipo-ponto">Tipo de ponto de interesse</label>
+          <select id="select-tipo-ponto">
+            <option value="bloqueio">🚫 Bloqueio / via interditada</option>
+            <option value="obra">🚧 Obra / trecho em obras</option>
+            <option value="sentido_invertido">↕️ Sentido invertido</option>
+            <option value="referencia">⭐ Ponto de referência</option>
+            <option value="bloco_carnaval">🎭 Bloco de carnaval</option>
+            <option value="ponto_a">🅰️ Ponto A (origem)</option>
+            <option value="ponto_b">🅱️ Ponto B (destino)</option>
+            <option value="ponto_generico">📌 Genérico</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-bloco" id="btn-add-ponto">Adicionar ponto clicando no mapa</button>
+        <div class="divisor"></div>
+        <button class="btn btn-secundario btn-bloco" id="btn-add-rota">Desenhar rota (linha) manualmente</button>
+        <button class="btn btn-secundario btn-bloco" id="btn-add-area">Desenhar área de interdição (polígono)</button>
+        <p class="texto-ajuda">Depois de desenhado, clique no elemento no mapa para arrastar seus pontos e ajustar o traçado com precisão.</p>
+      </div>
+    </details>
+
+    <!-- 3. Rota automática -->
+    <details class="painel">
+      <summary>🚗 Calcular rota automática (A → B)</summary>
+      <div class="painel-corpo">
+        <p class="texto-ajuda">Defina a Origem (A) e o Destino (B) usando a busca acima e os botões abaixo, depois calcule. Rotas alternativas ficam disponíveis para escolher e todas podem ser arrastadas/ajustadas depois.</p>
+        <div class="linha">
+          <div>
+            <label>Origem (A)</label>
+            <div class="resultado-busca ativo" id="display-origem" style="min-height:36px;">Não definida</div>
+          </div>
+          <button class="btn btn-secundario btn-sm" id="btn-definir-origem">Usar busca atual</button>
+        </div>
+        <div class="linha">
+          <div>
+            <label>Destino (B)</label>
+            <div class="resultado-busca ativo" id="display-destino" style="min-height:36px;">Não definido</div>
+          </div>
+          <button class="btn btn-secundario btn-sm" id="btn-definir-destino">Usar busca atual</button>
+        </div>
+        <div class="campo">
+          <label for="select-perfil-rota">Tipo de trajeto</label>
+          <select id="select-perfil-rota">
+            <option value="driving">Carro</option>
+            <option value="foot">A pé</option>
+            <option value="bike">Bicicleta</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-bloco" id="btn-calcular-rota">Calcular rota(s)</button>
+        <div id="lista-rotas-calculadas" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+    </details>
+
+    <!-- 4. Elementos do projeto -->
+    <details class="painel" open>
+      <summary>🗂️ Elementos do projeto (<span id="contador-elementos">0</span>)</summary>
+      <div class="painel-corpo">
+        <div class="lista-elementos" id="lista-elementos">
+          <div class="vazio">Nenhum elemento adicionado ainda.</div>
+        </div>
+      </div>
+    </details>
+
+    <!-- 5. Importar / Exportar -->
+    <details class="painel">
+      <summary>⇅ Importar / Exportar</summary>
+      <div class="painel-corpo">
+        <label>Planilha Excel (.xlsx)</label>
+        <div class="grupo-botoes">
+          <button class="btn btn-secundario btn-sm" id="btn-importar-excel">📥 Importar planilha</button>
+          <button class="btn btn-secundario btn-sm" id="btn-exportar-excel">📤 Exportar planilha</button>
+          <button class="btn btn-secundario btn-sm" id="btn-baixar-modelo-excel">📄 Baixar modelo</button>
+        </div>
+        <input type="file" id="input-arquivo-excel" accept=".xlsx" style="display:none" />
+        <div class="divisor"></div>
+        <label>Google Earth / My Maps</label>
+        <div class="grupo-botoes">
+          <button class="btn btn-primary btn-sm" id="btn-gerar-kmz">🌎 Gerar KMZ</button>
+          <button class="btn btn-secundario btn-sm" id="btn-gerar-kml">Gerar KML</button>
+        </div>
+        <p class="texto-ajuda">O KMZ inclui os ícones e é o formato recomendado para o Google Earth. Para o Google My Maps, use "Importar" e selecione o arquivo KMZ ou KML gerado.</p>
+      </div>
+    </details>
+
+  </aside>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+  </div>
+
+</div>
+
+<!-- Modal de edição de elemento -->
+<div class="modal-fundo" id="modal-fundo">
+  <div class="modal-caixa">
+    <div class="modal-cabecalho">
+      <h3 id="modal-titulo">Novo elemento</h3>
+      <button id="modal-fechar">✕</button>
+    </div>
+    <div class="modal-corpo">
+      <div class="campo">
+        <label for="modal-nome">Nome</label>
+        <input type="text" id="modal-nome" placeholder="Ex: Bloqueio Av. Brasil km 12" />
+      </div>
+      <div class="campo">
+        <label for="modal-descricao">Descrição / observações</label>
+        <textarea id="modal-descricao" placeholder="Ex: Via totalmente interditada das 6h às 18h. Desvio pela Linha Vermelha."></textarea>
+      </div>
+      <div class="campo" id="campo-modal-tipo">
+        <label for="modal-tipo">Tipo</label>
+        <select id="modal-tipo">
+          <option value="bloqueio">🚫 Bloqueio / via interditada</option>
+          <option value="obra">🚧 Obra / trecho em obras</option>
+          <option value="sentido_invertido">↕️ Sentido invertido</option>
+          <option value="referencia">⭐ Ponto de referência</option>
+          <option value="bloco_carnaval">🎭 Bloco de carnaval</option>
+          <option value="ponto_a">🅰️ Ponto A (origem)</option>
+          <option value="ponto_b">🅱️ Ponto B (destino)</option>
+          <option value="ponto_generico">📌 Genérico</option>
+        </select>
+      </div>
+      <div class="campo" id="campo-modal-cor">
+        <label for="modal-cor">Cor da linha/área</label>
+        <input type="color" id="modal-cor" value="#193257" />
+      </div>
+    </div>
+    <div class="modal-rodape">
+      <button class="btn btn-perigo" id="modal-excluir" style="margin-right:auto;">Excluir</button>
+      <button class="btn btn-secundario" id="modal-cancelar">Cancelar</button>
+      <button class="btn btn-primary" id="modal-salvar">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<!-- Bibliotecas de terceiros -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<!-- Módulos próprios (testados em test/) -->
+<script src="js/icons.js"></script>
+<script src="js/kmz-generator.js"></script>
+<script src="js/excel-mapper.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>

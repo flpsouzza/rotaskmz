@@ -1,0 +1,13 @@
+{
+  "name": "cor-rio-rotas-kmz",
+  "version": "1.0.0",
+  "description": "Ferramenta de geração de KMZ/KML e rotas para o Centro de Operações e Resiliência do Rio",
+  "scripts": {
+    "test": "node test/test-kmz.js && node test/test-excel-mapper.js && node test/test-xlsx-integration.js"
+  },
+  "devDependencies": {
+    "jszip": "^3.10.1",
+    "fast-xml-parser": "^4.0.0",
+    "xlsx": "^0.18.5"
+  }
+}
